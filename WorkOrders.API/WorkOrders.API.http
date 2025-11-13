@@ -1,0 +1,6 @@
+@WorkOrders.API_HostAddress = http://localhost:5293
+
+GET {{WorkOrders.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
