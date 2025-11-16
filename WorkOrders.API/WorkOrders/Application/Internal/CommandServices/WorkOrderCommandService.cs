@@ -6,7 +6,8 @@ using OsitoPolar.WorkOrders.Service.Shared.Domain.Services;
 using OsitoPolar.WorkOrders.Service.Domain.Model.Commands;
 using OsitoPolar.WorkOrders.Service.Domain.Model.Events;
 using OsitoPolar.WorkOrders.Service.Domain.Model.ValueObjects;
-using OsitoPolar.WorkOrders.Service.Domain.Model.ValueObjects;
+using MassTransit;
+using OsitoPolar.Shared.Events.Events;
 
 namespace OsitoPolar.WorkOrders.Service.Application.Internal.CommandServices;
 
@@ -16,7 +17,8 @@ namespace OsitoPolar.WorkOrders.Service.Application.Internal.CommandServices;
 public class WorkOrderCommandService(
     IWorkOrderRepository workOrderRepository,
     IUnitOfWork unitOfWork,
-    IEventBus eventBus) : IWorkOrderCommandService
+    IEventBus eventBus,
+    IPublishEndpoint publishEndpoint) : IWorkOrderCommandService
 {
     public async Task<WorkOrder?> Handle(CreateWorkOrderCommand command)
     {
@@ -101,6 +103,31 @@ public class WorkOrderCommandService(
 
             await eventBus.PublishAsync(statusEvent);
             Console.WriteLine($"[WorkOrders BC] Published WorkOrderStatusChangedEvent for WO {workOrder.Id}, Status: {command.NewStatus}");
+        }
+
+        // Publish WorkOrderCompletedEvent when status is Completed
+        if (command.NewStatus == EWorkOrderStatus.Completed && workOrder.ServiceRequestId.HasValue)
+        {
+            try
+            {
+                var workOrderCompletedEvent = new WorkOrderCompletedEvent
+                {
+                    WorkOrderId = workOrder.Id,
+                    ServiceRequestId = workOrder.ServiceRequestId.Value,
+                    TechnicianId = workOrder.AssignedTechnicianId ?? 0,
+                    EquipmentId = workOrder.EquipmentId,
+                    FinalStatus = "Completed",
+                    CompletionNotes = null,
+                    CompletedAt = DateTime.UtcNow
+                };
+
+                await publishEndpoint.Publish(workOrderCompletedEvent);
+                Console.WriteLine($"[WorkOrders] Published WorkOrderCompletedEvent for WO {workOrder.Id}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[WorkOrders] WARNING: Failed to publish WorkOrderCompletedEvent: {ex.Message}");
+            }
         }
 
         return workOrder;

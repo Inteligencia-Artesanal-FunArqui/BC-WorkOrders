@@ -12,6 +12,7 @@ using OsitoPolar.WorkOrders.Service.Shared.Infrastructure.Interfaces.ASP.Configu
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using MassTransit;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -123,6 +124,39 @@ builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.A
 builder.Services.AddScoped<OsitoPolar.WorkOrders.Service.Shared.Domain.Services.IEventBus,
     OsitoPolar.WorkOrders.Service.Shared.Infrastructure.EventBus.CortexEventBus>();
 builder.Services.AddScoped<Cortex.Mediator.IMediator, Cortex.Mediator.Mediator>();
+
+// ===========================
+// MassTransit + RabbitMQ Configuration
+// ===========================
+builder.Services.AddMassTransit(x =>
+{
+    // Register Event Consumers
+    x.AddConsumer<OsitoPolar.WorkOrders.Service.Application.EventHandlers.ServiceRequestAcceptedEventConsumer>();
+    x.AddConsumer<OsitoPolar.WorkOrders.Service.Application.EventHandlers.TechnicianAssignedToServiceRequestEventConsumer>();
+
+    // Configure RabbitMQ
+    x.UsingRabbitMq((context, cfg) =>
+    {
+        var rabbitMqHost = builder.Configuration["RabbitMQ:Host"] ?? "localhost";
+        var rabbitMqPort = builder.Configuration["RabbitMQ:Port"] ?? "5672";
+        var rabbitMqUser = builder.Configuration["RabbitMQ:Username"] ?? "guest";
+        var rabbitMqPass = builder.Configuration["RabbitMQ:Password"] ?? "guest";
+
+        cfg.Host($"rabbitmq://{rabbitMqHost}:{rabbitMqPort}", h =>
+        {
+            h.Username(rabbitMqUser);
+            h.Password(rabbitMqPass);
+        });
+
+        // Configure message retry policy
+        cfg.UseMessageRetry(r => r.Incremental(3, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)));
+
+        // Auto-configure all consumers
+        cfg.ConfigureEndpoints(context);
+    });
+});
+
+Console.WriteLine("✅ MassTransit + RabbitMQ configured for WorkOrders Service");
 
 // Controllers
 builder.Services.AddControllers(options =>
