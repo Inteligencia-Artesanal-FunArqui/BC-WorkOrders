@@ -83,9 +83,41 @@ builder.Services.AddScoped<IWorkOrderQueryService, WorkOrderQueryService>();
 builder.Services.AddScoped<ITechnicianCommandService, TechnicianCommandService>();
 builder.Services.AddScoped<ITechnicianQueryService, TechnicianQueryService>();
 
-// Dependency Injection - ACL Facades
+// Dependency Injection - ACL Facades (outbound - for other services to call WorkOrders)
 builder.Services.AddScoped<OsitoPolar.WorkOrders.Service.Interfaces.ACL.IWorkOrderContextFacade,
     OsitoPolar.WorkOrders.Service.Application.ACL.WorkOrderContextFacade>();
+
+// ✅ PHASE 2: HTTP Facades for Microservices Communication
+// Register HTTP clients with base addresses from configuration
+builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.ACL.IProfilesContextFacade,
+    OsitoPolar.WorkOrders.Service.Application.ACL.Services.ProfilesHttpFacade>(client =>
+{
+    var profilesUrl = builder.Configuration["ServiceUrls:ProfilesService"]
+        ?? throw new InvalidOperationException("ProfilesService URL not configured");
+    client.BaseAddress = new Uri(profilesUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.Add("User-Agent", "WorkOrders-Service/1.0");
+});
+
+builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.ACL.IEquipmentContextFacade,
+    OsitoPolar.WorkOrders.Service.Application.ACL.Services.EquipmentHttpFacade>(client =>
+{
+    var equipmentUrl = builder.Configuration["ServiceUrls:EquipmentService"]
+        ?? throw new InvalidOperationException("EquipmentService URL not configured");
+    client.BaseAddress = new Uri(equipmentUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.Add("User-Agent", "WorkOrders-Service/1.0");
+});
+
+builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.ACL.INotificationsContextFacade,
+    OsitoPolar.WorkOrders.Service.Application.ACL.Services.NotificationsHttpFacade>(client =>
+{
+    var notificationsUrl = builder.Configuration["ServiceUrls:NotificationsService"]
+        ?? throw new InvalidOperationException("NotificationsService URL not configured");
+    client.BaseAddress = new Uri(notificationsUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.Add("User-Agent", "WorkOrders-Service/1.0");
+});
 
 // Dependency Injection - EventBus and Mediator
 builder.Services.AddScoped<OsitoPolar.WorkOrders.Service.Shared.Domain.Services.IEventBus,
