@@ -9,6 +9,9 @@ using OsitoPolar.WorkOrders.Service.Infrastructure.Persistence.EFC.Configuration
 using OsitoPolar.WorkOrders.Service.Infrastructure.Persistence.EFC.Repositories;
 using OsitoPolar.WorkOrders.Service.Shared.Infrastructure.Persistence.EFC.Configuration.Extensions;
 using OsitoPolar.WorkOrders.Service.Shared.Infrastructure.Interfaces.ASP.Configuration;
+using OsitoPolar.WorkOrders.Service.Shared.Infrastructure.Tokens.JWT.Configuration;
+using OsitoPolar.WorkOrders.Service.Shared.Infrastructure.Tokens.JWT.Services;
+using OsitoPolar.WorkOrders.Service.Shared.Infrastructure.Pipeline.Middleware.Extensions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
@@ -44,31 +47,9 @@ builder.Services.AddDbContext<WorkOrdersDbContext>(options =>
 // Sin esto, obtendrás error: "Unable to resolve service for type 'Microsoft.EntityFrameworkCore.DbContext'"
 builder.Services.AddScoped<DbContext>(provider => provider.GetRequiredService<WorkOrdersDbContext>());
 
-// JWT Configuration (optional, for secured endpoints)
-var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-var secretKey = jwtSettings["Secret"];
-if (!string.IsNullOrEmpty(secretKey))
-{
-    builder.Services.AddAuthentication(options =>
-    {
-        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-    })
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings["Issuer"],
-            ValidAudience = jwtSettings["Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
-            ClockSkew = TimeSpan.Zero
-        };
-    });
-}
+// JWT Token Configuration - Must use same secret as IAM Service
+builder.Services.Configure<TokenSettings>(builder.Configuration.GetSection("TokenSettings"));
+builder.Services.AddScoped<ITokenService, TokenService>();
 
 // Dependency Injection - Repositories
 builder.Services.AddScoped<IWorkOrderRepository, WorkOrderRepository>();
@@ -175,33 +156,6 @@ builder.Services.AddSwaggerGen(options =>
         Description = "WorkOrders Microservice - Manage work orders and technicians"
     });
     options.EnableAnnotations();
-
-    // JWT Authentication in Swagger (optional)
-    if (!string.IsNullOrEmpty(secretKey))
-    {
-        options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
-        {
-            In = ParameterLocation.Header,
-            Description = "Please enter JWT with Bearer prefix",
-            Name = "Authorization",
-            Type = SecuritySchemeType.ApiKey,
-            Scheme = "Bearer"
-        });
-        options.AddSecurityRequirement(new OpenApiSecurityRequirement
-        {
-            {
-                new OpenApiSecurityScheme
-                {
-                    Reference = new OpenApiReference
-                    {
-                        Type = ReferenceType.SecurityScheme,
-                        Id = "Bearer"
-                    }
-                },
-                Array.Empty<string>()
-            }
-        });
-    }
 });
 
 var app = builder.Build();
@@ -213,8 +167,8 @@ using (var scope = app.Services.CreateScope())
     var context = services.GetRequiredService<WorkOrdersDbContext>();
     try
     {
-        context.Database.CanConnect();
-        Console.WriteLine("✅ Database connection successful");
+        context.Database.EnsureCreated();
+        Console.WriteLine("✅ Database connection successful and schema ensured");
     }
     catch (Exception ex)
     {
@@ -231,10 +185,9 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("AllowAllPolicy");
 
-if (!string.IsNullOrEmpty(secretKey))
-{
-    app.UseAuthentication();
-}
+// JWT Authorization Middleware - validates tokens and sets HttpContext.Items["User"]
+app.UseRequestAuthorization();
+
 app.UseAuthorization();
 
 app.MapControllers();
