@@ -2,12 +2,12 @@ namespace OsitoPolar.WorkOrders.Service.Domain.Model.ValueObjects;
 
 /// <summary>
 /// Types of services that can be requested
+/// Must match ServiceRequests.Service EServiceType enum
 /// </summary>
 public enum EServiceType
 {
-    Maintenance = 1,
-    Repair = 2,
+    PreventiveMaintenance = 1,
+    CorrectiveMaintenance = 2,
     Installation = 3,
-    Inspection = 4,
-    Emergency = 5
+    Diagnostic = 4
 }

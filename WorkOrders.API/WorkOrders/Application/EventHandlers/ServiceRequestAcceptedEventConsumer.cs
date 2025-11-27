@@ -36,7 +36,7 @@ public class ServiceRequestAcceptedEventConsumer : IConsumer<ServiceRequestAccep
             // Parse enums from event data
             var serviceType = Enum.TryParse<EServiceType>(eventData.ServiceType, true, out var parsedServiceType)
                 ? parsedServiceType
-                : EServiceType.Maintenance;
+                : EServiceType.CorrectiveMaintenance; // Default fallback
 
             var priority = Enum.TryParse<EPriority>(eventData.Priority, true, out var parsedPriority)
                 ? parsedPriority
