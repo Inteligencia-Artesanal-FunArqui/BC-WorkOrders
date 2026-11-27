@@ -81,16 +81,6 @@ builder.Services.AddScoped<OsitoPolar.WorkOrders.Service.Interfaces.ACL.IWorkOrd
 
 // ✅ PHASE 2: HTTP Facades for Microservices Communication
 // Register HTTP clients with base addresses from configuration
-builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.ACL.IProfilesContextFacade,
-    OsitoPolar.WorkOrders.Service.Application.ACL.Services.ProfilesHttpFacade>(client =>
-{
-    var profilesUrl = builder.Configuration["ServiceUrls:ProfilesService"]
-        ?? throw new InvalidOperationException("ProfilesService URL not configured");
-    client.BaseAddress = new Uri(profilesUrl);
-    client.Timeout = TimeSpan.FromSeconds(30);
-    client.DefaultRequestHeaders.Add("User-Agent", "WorkOrders-Service/1.0");
-}).AddOsitoResilience().AddHttpMessageHandler<ServiceTokenHandler>();
-
 builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.ACL.IEquipmentContextFacade,
     OsitoPolar.WorkOrders.Service.Application.ACL.Services.EquipmentHttpFacade>(client =>
 {
