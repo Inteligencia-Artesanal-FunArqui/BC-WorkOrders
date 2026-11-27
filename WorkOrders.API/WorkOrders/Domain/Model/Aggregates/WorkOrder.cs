@@ -199,4 +199,30 @@ public partial class WorkOrder
     {
         Priority = newPriority;
     }
+
+    /// <summary>Edits descriptive fields; closed orders are read-only.</summary>
+    public void UpdateDetails(string? title, string? description, string? issueDetails, DateTimeOffset? scheduledDate,
+        string? timeSlot, string? serviceAddress, string? technicianNotes)
+    {
+        if (Status is EWorkOrderStatus.Completed or EWorkOrderStatus.Resolved or EWorkOrderStatus.Cancelled)
+            throw new InvalidOperationException("A closed work order cannot be edited.");
+        if (title != null)
+        {
+            if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException("Title is required.", nameof(title));
+            Title = title;
+        }
+        if (description != null) Description = description;
+        if (issueDetails != null) IssueDetails = issueDetails;
+        if (scheduledDate != null) ScheduledDate = scheduledDate;
+        if (timeSlot != null) TimeSlot = timeSlot;
+        if (serviceAddress != null) ServiceAddress = serviceAddress;
+        if (technicianNotes != null) TechnicianNotes = technicianNotes;
+    }
+
+    public void SetTechnicianNotes(string notes) => TechnicianNotes = notes ?? string.Empty;
+
+    public void SetResolutionText(string text) => ResolutionDetails = text ?? string.Empty;
+
+    /// <summary>Only untouched or cancelled orders may be deleted.</summary>
+    public bool CanBeRemoved => Status is EWorkOrderStatus.Created or EWorkOrderStatus.Cancelled;
 }

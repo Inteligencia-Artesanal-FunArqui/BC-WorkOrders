@@ -70,6 +70,7 @@ builder.Services.AddScoped<IWorkOrderCommandService, WorkOrderCommandService>();
 builder.Services.AddScoped<IWorkOrderQueryService, WorkOrderQueryService>();
 builder.Services.AddScoped<ITechnicianCommandService, TechnicianCommandService>();
 builder.Services.AddScoped<ITechnicianQueryService, TechnicianQueryService>();
+builder.Services.AddScoped<OsitoPolar.WorkOrders.Service.Application.Internal.Portal.TechnicianPortalService>();
 
 // Dependency Injection - ACL Facades (outbound - for other services to call WorkOrders)
 builder.Services.AddScoped<OsitoPolar.WorkOrders.Service.Interfaces.ACL.IWorkOrderContextFacade,

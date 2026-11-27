@@ -166,4 +166,26 @@ public class WorkOrderCommandService(
         await PublishCompletionIfDueAsync(workOrder);
         return workOrder;
     }
+
+    public async Task<WorkOrder?> Handle(UpdateWorkOrderDetailsCommand command)
+    {
+        var workOrder = await workOrderRepository.FindByIdAsync(command.WorkOrderId);
+        if (workOrder == null) return null;
+        workOrder.UpdateDetails(command.Title, command.Description, command.IssueDetails, command.ScheduledDate,
+            command.TimeSlot, command.ServiceAddress, command.TechnicianNotes);
+        workOrderRepository.Update(workOrder);
+        await unitOfWork.CompleteAsync();
+        return workOrder;
+    }
+
+    public async Task<bool> Handle(DeleteWorkOrderCommand command)
+    {
+        var workOrder = await workOrderRepository.FindByIdAsync(command.WorkOrderId);
+        if (workOrder == null) return false;
+        if (!workOrder.CanBeRemoved)
+            throw new InvalidOperationException("Only created or cancelled work orders can be deleted.");
+        workOrderRepository.Remove(workOrder);
+        await unitOfWork.CompleteAsync();
+        return true;
+    }
 }

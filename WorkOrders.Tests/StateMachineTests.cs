@@ -205,6 +205,8 @@ public class StateMachineTests : IAsyncLifetime
         public Task<WorkOrder?> Handle(UpdateWorkOrderStatusCommand command) => throw ex;
         public Task<WorkOrder?> Handle(AssignTechnicianToWorkOrderCommand command) => throw ex;
         public Task<WorkOrder?> Handle(AddWorkOrderResolutionDetailsCommand command) => throw ex;
+        public Task<WorkOrder?> Handle(UpdateWorkOrderDetailsCommand command) => throw ex;
+        public Task<bool> Handle(DeleteWorkOrderCommand command) => throw ex;
     }
 
     // ---------- concurrency ----------

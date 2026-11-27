@@ -7,6 +7,9 @@ using OsitoPolar.WorkOrders.Service.Domain.Services;
 using OsitoPolar.WorkOrders.Service.Interfaces.REST.Resources;
 using OsitoPolar.WorkOrders.Service.Interfaces.REST.Transform;
 using Swashbuckle.AspNetCore.Annotations;
+using OsitoPolar.WorkOrders.Service.Shared.Contracts;
+using OsitoPolar.WorkOrders.Service.Shared.Infrastructure.Pipeline.Middleware;
+using OsitoPolar.WorkOrders.Service.Shared.Infrastructure.Tokens.JWT.Services;
 
 namespace OsitoPolar.WorkOrders.Service.Interfaces.REST;
 
@@ -20,7 +23,8 @@ namespace OsitoPolar.WorkOrders.Service.Interfaces.REST;
 [SwaggerTag("Work Order Management Endpoints")]
 public class WorkOrdersController(
     IWorkOrderCommandService workOrderCommandService,
-    IWorkOrderQueryService workOrderQueryService) : ControllerBase
+    IWorkOrderQueryService workOrderQueryService,
+    ITechnicianQueryService? technicianQueryService = null) : ControllerBase
 {
     /// <summary>
     /// Creates a new Work Order.
@@ -58,22 +62,74 @@ public class WorkOrdersController(
     }
 
     /// <summary>
-    /// Gets all Work Orders.
+    /// Lists work orders. Filters: status (snake_case), assignedTechnicianId (alias of by-technician),
+    /// equipmentId, serviceRequestId. Paging via page/pageSize with X-Total-Count.
+    /// A caller with the technician role only ever sees the orders assigned to their linked technician.
     /// </summary>
-    /// <returns>A list of all Work Order resources.</returns>
     [HttpGet]
     [SwaggerOperation(
-        Summary = "Get All Work Orders",
-        Description = "Returns a list of all work orders in the system.",
+        Summary = "Get Work Orders",
+        Description = "Returns work orders, optionally filtered, with X-Total-Count.",
         OperationId = "GetAllWorkOrders")]
     [SwaggerResponse(StatusCodes.Status200OK, "List of work orders", typeof(IEnumerable<WorkOrderResource>))]
-    public async Task<IActionResult> GetAllWorkOrders()
+    public async Task<IActionResult> GetAllWorkOrders(
+        [FromQuery] string? status, [FromQuery] int? assignedTechnicianId, [FromQuery] int? equipmentId,
+        [FromQuery] int? serviceRequestId, [FromQuery] int? page, [FromQuery] int? pageSize)
     {
-        var getAllWorkOrdersQuery = new GetAllWorkOrdersQuery();
-        var workOrders = await workOrderQueryService.Handle(getAllWorkOrdersQuery);
-        var resources = workOrders.Select(WorkOrderResourceFromEntityAssembler.ToResourceFromEntity).ToList();
-        return Ok(resources);
+        var caller = HttpContext.GetCaller();
+        if (caller != null && caller.Role.Equals(Roles.Technician, StringComparison.OrdinalIgnoreCase))
+        {
+            var mine = technicianQueryService == null ? null : await technicianQueryService.Handle(new GetTechnicianByUserIdQuery(caller.Id));
+            if (mine == null) return this.PagedOk(new List<WorkOrderResource>(), page, pageSize);
+            assignedTechnicianId = mine.Id;
+        }
+
+        var workOrders = (await workOrderQueryService.Handle(new GetAllWorkOrdersQuery())).AsEnumerable();
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var key = SnakeCase.Key(status);
+            workOrders = workOrders.Where(w => SnakeCase.Key(w.Status.ToString()) == key);
+        }
+        if (assignedTechnicianId.HasValue) workOrders = workOrders.Where(w => w.AssignedTechnicianId == assignedTechnicianId);
+        if (equipmentId.HasValue) workOrders = workOrders.Where(w => w.EquipmentId == equipmentId);
+        if (serviceRequestId.HasValue) workOrders = workOrders.Where(w => w.ServiceRequestId == serviceRequestId);
+
+        var resources = workOrders.OrderByDescending(w => w.CreationTime).Select(WorkOrderResourceFromEntityAssembler.ToResourceFromEntity).ToList();
+        return this.PagedOk(resources, page, pageSize);
     }
+
+    /// <summary>Edits descriptive fields of an open work order (frontend: PUT /work-orders/{id}).</summary>
+    [HttpPut("{workOrderId:int}")]
+    [RequireRoles("provider", "admin", "service")]
+    [SwaggerOperation(Summary = "Update Work Order", OperationId = "UpdateWorkOrder")]
+    public async Task<IActionResult> UpdateWorkOrder(int workOrderId, [FromBody] UpdateWorkOrderResource resource)
+    {
+        var updated = await workOrderCommandService.Handle(new UpdateWorkOrderDetailsCommand(workOrderId, resource.Title,
+            resource.Description, resource.IssueDetails, resource.ScheduledDate, resource.TimeSlot, resource.ServiceAddress, resource.TechnicianNotes));
+        if (updated == null) return NotFoundProblem(workOrderId);
+        return Ok(WorkOrderResourceFromEntityAssembler.ToResourceFromEntity(updated));
+    }
+
+    /// <summary>Deletes a work order that never started (created) or was cancelled.</summary>
+    [HttpDelete("{workOrderId:int}")]
+    [RequireRoles("provider", "admin", "service")]
+    [SwaggerOperation(Summary = "Delete Work Order", OperationId = "DeleteWorkOrder")]
+    public async Task<IActionResult> DeleteWorkOrder(int workOrderId)
+    {
+        try
+        {
+            return await workOrderCommandService.Handle(new DeleteWorkOrderCommand(workOrderId))
+                ? NoContent()
+                : NotFoundProblem(workOrderId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return new ObjectResult(new ProblemDetails { Status = 409, Title = "Conflict", Detail = ex.Message }) { StatusCode = 409 };
+        }
+    }
+
+    private static ObjectResult NotFoundProblem(int id) =>
+        new(new ProblemDetails { Status = 404, Title = "Not found", Detail = $"Work Order with ID {id} not found" }) { StatusCode = 404 };
 
     /// <summary>
     /// Gets a Work Order by its ID.
@@ -237,6 +293,7 @@ public class WorkOrdersController(
     /// <param name="resource">The resource containing the technician ID.</param>
     /// <returns>The updated Work Order resource.</returns>
     [HttpPut("{workOrderId:int}/assign-technician")]
+    [HttpPut("{workOrderId:int}/technician")]
     [SwaggerOperation(
         Summary = "Assign Technician to Work Order",
         Description = "Assigns a technician to a work order.",

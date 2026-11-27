@@ -8,5 +8,6 @@ public record TechnicianResource(
     string Email,
     decimal AverageRating,
     string Availability,
-    int CompanyId
+    int CompanyId,
+    int? UserId = null
 );
