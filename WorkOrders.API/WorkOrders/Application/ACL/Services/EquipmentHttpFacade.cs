@@ -23,7 +23,7 @@ public class EquipmentHttpFacade : IEquipmentContextFacade
         {
             _logger.LogInformation("Fetching equipment {EquipmentId} from Equipment Service", equipmentId);
 
-            var response = await _httpClient.GetAsync($"/api/v1/equipment/{equipmentId}");
+            var response = await _httpClient.GetAsync($"/api/v1/equipments/{equipmentId}");
 
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
@@ -50,7 +50,7 @@ public class EquipmentHttpFacade : IEquipmentContextFacade
     {
         try
         {
-            var response = await _httpClient.GetAsync($"/api/v1/equipment/{equipmentId}");
+            var response = await _httpClient.GetAsync($"/api/v1/equipments/{equipmentId}");
             return response.IsSuccessStatusCode;
         }
         catch (HttpRequestException ex)
@@ -67,7 +67,7 @@ public class EquipmentHttpFacade : IEquipmentContextFacade
             _logger.LogInformation("Updating equipment {EquipmentId} status to {Status}", equipmentId, status);
 
             var request = new UpdateEquipmentStatusRequest(status);
-            var response = await _httpClient.PutAsJsonAsync($"/api/v1/equipment/{equipmentId}/status", request);
+            var response = await _httpClient.PutAsJsonAsync($"/api/v1/equipments/{equipmentId}/status", request);
 
             response.EnsureSuccessStatusCode();
 
