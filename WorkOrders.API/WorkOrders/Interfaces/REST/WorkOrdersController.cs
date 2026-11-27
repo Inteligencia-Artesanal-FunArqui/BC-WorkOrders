@@ -212,6 +212,14 @@ public class WorkOrdersController(
             var updatedResource = WorkOrderResourceFromEntityAssembler.ToResourceFromEntity(updatedWorkOrder);
             return Ok(updatedResource);
         }
+        catch (OsitoPolar.WorkOrders.Service.Shared.Domain.Exceptions.InvalidStatusTransitionException ex)
+        {
+            return Conflict(new ProblemDetails { Status = 409, Title = "Invalid status transition", Detail = ex.Message });
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            return Conflict(new ProblemDetails { Status = 409, Title = "Conflict", Detail = "The work order was modified concurrently. Reload and retry." });
+        }
         catch (ArgumentException ex)
         {
             return BadRequest(new { message = ex.Message });
@@ -248,6 +256,14 @@ public class WorkOrdersController(
             }
             var updatedResource = WorkOrderResourceFromEntityAssembler.ToResourceFromEntity(updatedWorkOrder);
             return Ok(updatedResource);
+        }
+        catch (OsitoPolar.WorkOrders.Service.Shared.Domain.Exceptions.InvalidStatusTransitionException ex)
+        {
+            return Conflict(new ProblemDetails { Status = 409, Title = "Invalid status transition", Detail = ex.Message });
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            return Conflict(new ProblemDetails { Status = 409, Title = "Conflict", Detail = "The work order was modified concurrently. Reload and retry." });
         }
         catch (ArgumentException ex)
         {
@@ -286,6 +302,14 @@ public class WorkOrdersController(
             }
             var updatedResource = WorkOrderResourceFromEntityAssembler.ToResourceFromEntity(updatedWorkOrder);
             return Ok(updatedResource);
+        }
+        catch (OsitoPolar.WorkOrders.Service.Shared.Domain.Exceptions.InvalidStatusTransitionException ex)
+        {
+            return Conflict(new ProblemDetails { Status = 409, Title = "Invalid status transition", Detail = ex.Message });
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            return Conflict(new ProblemDetails { Status = 409, Title = "Conflict", Detail = "The work order was modified concurrently. Reload and retry." });
         }
         catch (ArgumentException ex)
         {

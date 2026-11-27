@@ -20,6 +20,8 @@ public static class ModelBuilderExtensions
         builder.Entity<WorkOrder>().Property(wo => wo.Id).ValueGeneratedOnAdd();
         builder.Entity<WorkOrder>().Property(wo => wo.WorkOrderNumber).IsRequired().HasMaxLength(50);
         builder.Entity<WorkOrder>().HasIndex(wo => wo.WorkOrderNumber).IsUnique();
+        builder.Entity<WorkOrder>().Property(wo => wo.Version).IsConcurrencyToken();
+        builder.Entity<WorkOrder>().HasIndex(wo => wo.ServiceRequestId).IsUnique().HasDatabaseName("ux_work_orders_service_request");
 
         // Technician entity
         builder.Entity<Technician>().ToTable("technicians");

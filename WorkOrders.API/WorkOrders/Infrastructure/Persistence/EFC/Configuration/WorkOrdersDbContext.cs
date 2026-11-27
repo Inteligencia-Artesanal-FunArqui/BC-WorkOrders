@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using EntityFrameworkCore.CreatedUpdatedDate.Extensions;
 using OsitoPolar.WorkOrders.Service.Infrastructure.Persistence.EFC.Configuration.Extensions;
 using OsitoPolar.WorkOrders.Service.Shared.Infrastructure.Persistence.EFC.Configuration.Extensions;
+using OsitoPolar.WorkOrders.Service.Shared.Infrastructure.Inbox;
 
 namespace OsitoPolar.WorkOrders.Service.Infrastructure.Persistence.EFC.Configuration;
 
@@ -23,6 +24,7 @@ public class WorkOrdersDbContext(DbContextOptions<WorkOrdersDbContext> options) 
 
         // Apply Work Orders context configuration
         builder.ApplyWorkOrderConfiguration();
+        builder.ApplyInboxConfiguration();
 
         // Apply snake_case naming convention
         builder.UseSnakeCaseNamingConvention();

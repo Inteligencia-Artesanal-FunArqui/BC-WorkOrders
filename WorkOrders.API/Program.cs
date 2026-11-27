@@ -57,6 +57,7 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddTransient<ServiceTokenHandler>();
 
 // Dependency Injection - Repositories
+builder.Services.AddScoped<OsitoPolar.WorkOrders.Service.Shared.Infrastructure.Inbox.IInbox, OsitoPolar.WorkOrders.Service.Shared.Infrastructure.Inbox.EfInbox>();
 builder.Services.AddScoped<IWorkOrderRepository, WorkOrderRepository>();
 builder.Services.AddScoped<ITechnicianRepository, TechnicianRepository>();
 
