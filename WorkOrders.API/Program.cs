@@ -111,6 +111,9 @@ builder.Services.AddScoped<Cortex.Mediator.IMediator, Cortex.Mediator.Mediator>(
 // ===========================
 builder.Services.AddMassTransit(x =>
 {
+    // One queue per service+consumer ("workorders-<Message>"): the default name is the consumer class name, so two services with a same-named consumer would compete for one queue and split the messages.
+    x.SetEndpointNameFormatter(new DefaultEndpointNameFormatter("workorders-", includeNamespace: false));
+
     // Register Event Consumers
     x.AddConsumer<OsitoPolar.WorkOrders.Service.Application.EventHandlers.ServiceRequestAcceptedEventConsumer>();
     x.AddConsumer<OsitoPolar.WorkOrders.Service.Application.EventHandlers.TechnicianAssignedToServiceRequestEventConsumer>();
