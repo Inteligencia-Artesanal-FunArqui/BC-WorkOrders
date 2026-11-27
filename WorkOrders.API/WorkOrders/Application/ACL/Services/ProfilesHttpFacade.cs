@@ -1,3 +1,4 @@
+using OsitoPolar.Shared.Caching;
 using System.Net.Http.Json;
 using OsitoPolar.WorkOrders.Service.Shared.Interfaces.ACL;
 
@@ -8,11 +9,13 @@ namespace OsitoPolar.WorkOrders.Service.Application.ACL.Services;
 /// </summary>
 public class ProfilesHttpFacade : IProfilesContextFacade
 {
+    private readonly LookupCache? _lookups;
     private readonly HttpClient _httpClient;
     private readonly ILogger<ProfilesHttpFacade> _logger;
 
-    public ProfilesHttpFacade(HttpClient httpClient, ILogger<ProfilesHttpFacade> logger)
+    public ProfilesHttpFacade(HttpClient httpClient, ILogger<ProfilesHttpFacade> logger, LookupCache? lookups = null)
     {
+        _lookups = lookups;
         _httpClient = httpClient;
         _logger = logger;
     }

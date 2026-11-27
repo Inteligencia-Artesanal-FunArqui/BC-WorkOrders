@@ -1,3 +1,6 @@
+using OsitoPolar.Shared.Caching;
+using OsitoPolar.Shared.Resilience;
+using OsitoPolar.Shared.Health;
 using Microsoft.EntityFrameworkCore;
 using MySql.EntityFrameworkCore.Extensions;
 using Microsoft.OpenApi.Models;
@@ -86,7 +89,7 @@ builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.A
     client.BaseAddress = new Uri(profilesUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "WorkOrders-Service/1.0");
-}).AddHttpMessageHandler<ServiceTokenHandler>();
+}).AddOsitoResilience().AddHttpMessageHandler<ServiceTokenHandler>();
 
 builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.ACL.IEquipmentContextFacade,
     OsitoPolar.WorkOrders.Service.Application.ACL.Services.EquipmentHttpFacade>(client =>
@@ -96,7 +99,7 @@ builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.A
     client.BaseAddress = new Uri(equipmentUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "WorkOrders-Service/1.0");
-}).AddHttpMessageHandler<ServiceTokenHandler>();
+}).AddOsitoResilience().AddHttpMessageHandler<ServiceTokenHandler>();
 
 builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.ACL.INotificationsContextFacade,
     OsitoPolar.WorkOrders.Service.Application.ACL.Services.NotificationsHttpFacade>(client =>
@@ -106,7 +109,7 @@ builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.A
     client.BaseAddress = new Uri(notificationsUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "WorkOrders-Service/1.0");
-}).AddHttpMessageHandler<ServiceTokenHandler>();
+}).AddOsitoResilience().AddHttpMessageHandler<ServiceTokenHandler>();
 
 // Dependency Injection - EventBus and Mediator
 builder.Services.AddScoped<OsitoPolar.WorkOrders.Service.Shared.Domain.Services.IEventBus,
@@ -167,6 +170,10 @@ builder.Services.AddSwaggerGen(options =>
     options.EnableAnnotations();
 });
 
+builder.Services.AddOsitoHealth().AddDbContextReadyCheck<WorkOrdersDbContext>();
+
+builder.Services.AddLookupCache();
+
 var app = builder.Build();
 
 // Verify database connection on startup
@@ -201,6 +208,7 @@ app.UseRequestAuthorization();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapOsitoHealth();
 
 Console.WriteLine("🚀 WorkOrders Service running on port 5004");
 

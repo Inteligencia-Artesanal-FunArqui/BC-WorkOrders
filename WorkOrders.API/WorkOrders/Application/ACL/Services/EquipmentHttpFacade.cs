@@ -1,3 +1,4 @@
+using OsitoPolar.Shared.Caching;
 using System.Net.Http.Json;
 using OsitoPolar.WorkOrders.Service.Shared.Interfaces.ACL;
 
@@ -8,11 +9,13 @@ namespace OsitoPolar.WorkOrders.Service.Application.ACL.Services;
 /// </summary>
 public class EquipmentHttpFacade : IEquipmentContextFacade
 {
+    private readonly LookupCache? _lookups;
     private readonly HttpClient _httpClient;
     private readonly ILogger<EquipmentHttpFacade> _logger;
 
-    public EquipmentHttpFacade(HttpClient httpClient, ILogger<EquipmentHttpFacade> logger)
+    public EquipmentHttpFacade(HttpClient httpClient, ILogger<EquipmentHttpFacade> logger, LookupCache? lookups = null)
     {
+        _lookups = lookups;
         _httpClient = httpClient;
         _logger = logger;
     }
@@ -46,7 +49,10 @@ public class EquipmentHttpFacade : IEquipmentContextFacade
         }
     }
 
-    public async Task<bool> EquipmentExistsAsync(int equipmentId)
+    public Task<bool> EquipmentExistsAsync(int equipmentId) =>
+        LookupCache.Cached(_lookups, $"EquipmentHttpFacade:EquipmentExistsAsync:{equipmentId}", () => EquipmentExistsAsyncCore(equipmentId));
+
+    private async Task<bool> EquipmentExistsAsyncCore(int equipmentId)
     {
         try
         {
