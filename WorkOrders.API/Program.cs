@@ -54,6 +54,7 @@ builder.Services.Configure<TokenSettings>(builder.Configuration.GetSection("Toke
 if (string.IsNullOrWhiteSpace(builder.Configuration["TokenSettings:Secret"]))
     throw new InvalidOperationException("TokenSettings__Secret is not configured (set it via environment).");
 builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddTransient<ServiceTokenHandler>();
 
 // Dependency Injection - Repositories
 builder.Services.AddScoped<IWorkOrderRepository, WorkOrderRepository>();
@@ -83,7 +84,7 @@ builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.A
     client.BaseAddress = new Uri(profilesUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "WorkOrders-Service/1.0");
-});
+}).AddHttpMessageHandler<ServiceTokenHandler>();
 
 builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.ACL.IEquipmentContextFacade,
     OsitoPolar.WorkOrders.Service.Application.ACL.Services.EquipmentHttpFacade>(client =>
@@ -93,7 +94,7 @@ builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.A
     client.BaseAddress = new Uri(equipmentUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "WorkOrders-Service/1.0");
-});
+}).AddHttpMessageHandler<ServiceTokenHandler>();
 
 builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.ACL.INotificationsContextFacade,
     OsitoPolar.WorkOrders.Service.Application.ACL.Services.NotificationsHttpFacade>(client =>
@@ -103,7 +104,7 @@ builder.Services.AddHttpClient<OsitoPolar.WorkOrders.Service.Shared.Interfaces.A
     client.BaseAddress = new Uri(notificationsUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "WorkOrders-Service/1.0");
-});
+}).AddHttpMessageHandler<ServiceTokenHandler>();
 
 // Dependency Injection - EventBus and Mediator
 builder.Services.AddScoped<OsitoPolar.WorkOrders.Service.Shared.Domain.Services.IEventBus,
