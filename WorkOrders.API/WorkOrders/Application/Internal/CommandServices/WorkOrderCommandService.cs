@@ -87,50 +87,54 @@ public class WorkOrderCommandService(
         var workOrder = await workOrderRepository.FindByIdAsync(command.WorkOrderId);
         if (workOrder == null) return null;
 
-        workOrder.UpdateStatus(command.NewStatus);
-        workOrderRepository.Update(workOrder);
-        await unitOfWork.CompleteAsync();
-
-        // Publish event for status changes that should update ServiceRequest
-        if (workOrder.ServiceRequestId.HasValue)
+        var before = workOrder.Status;
+        workOrder.UpdateStatus(command.NewStatus); // throws InvalidStatusTransitionException when illegal
+        if (before != workOrder.Status)
         {
-            var statusEvent = new WorkOrderStatusChangedEvent(
-                workOrder.Id,
-                workOrder.ServiceRequestId.Value,
-                command.NewStatus.ToString(),
-                null
-            );
+            workOrderRepository.Update(workOrder);
+            await unitOfWork.CompleteAsync(); // DbUpdateConcurrencyException surfaces as 409
 
-            await eventBus.PublishAsync(statusEvent);
-            Console.WriteLine($"[WorkOrders BC] Published WorkOrderStatusChangedEvent for WO {workOrder.Id}, Status: {command.NewStatus}");
-        }
-
-        // Publish WorkOrderCompletedEvent when status is Completed
-        if (command.NewStatus == EWorkOrderStatus.Completed && workOrder.ServiceRequestId.HasValue)
-        {
-            try
+            // in-process notification only for real changes (same-status repeats are no-ops)
+            if (workOrder.ServiceRequestId.HasValue)
             {
-                var workOrderCompletedEvent = new WorkOrderCompletedEvent
-                {
-                    WorkOrderId = workOrder.Id,
-                    ServiceRequestId = workOrder.ServiceRequestId.Value,
-                    TechnicianId = workOrder.AssignedTechnicianId ?? 0,
-                    EquipmentId = workOrder.EquipmentId,
-                    FinalStatus = "Completed",
-                    CompletionNotes = null,
-                    CompletedAt = DateTime.UtcNow
-                };
-
-                await publishEndpoint.Publish(workOrderCompletedEvent);
-                Console.WriteLine($"[WorkOrders] Published WorkOrderCompletedEvent for WO {workOrder.Id}");
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[WorkOrders] WARNING: Failed to publish WorkOrderCompletedEvent: {ex.Message}");
+                await eventBus.PublishAsync(new WorkOrderStatusChangedEvent(
+                    workOrder.Id, workOrder.ServiceRequestId.Value, workOrder.Status.ToString(), null));
             }
         }
 
+        await PublishCompletionIfDueAsync(workOrder);
         return workOrder;
+    }
+
+    /// <summary>
+    /// WorkOrderCompletedEvent goes out once, on the first entry into Resolved/Completed.
+    /// The flag is saved only after a successful publish, so a failed publish is retried by the next call.
+    /// </summary>
+    private async Task PublishCompletionIfDueAsync(WorkOrder workOrder)
+    {
+        if (!workOrder.CompletionEventDue) return;
+        if (!workOrder.ServiceRequestId.HasValue) return;
+
+        try
+        {
+            await publishEndpoint.Publish(new WorkOrderCompletedEvent
+            {
+                WorkOrderId = workOrder.Id,
+                ServiceRequestId = workOrder.ServiceRequestId.Value,
+                TechnicianId = workOrder.AssignedTechnicianId ?? 0,
+                EquipmentId = workOrder.EquipmentId,
+                FinalStatus = workOrder.Status.ToString(),
+                CompletionNotes = string.IsNullOrWhiteSpace(workOrder.ResolutionDetails) ? null : workOrder.ResolutionDetails,
+                CompletedAt = DateTime.UtcNow
+            });
+            workOrder.MarkCompletionEventPublished();
+            workOrderRepository.Update(workOrder);
+            await unitOfWork.CompleteAsync();
+        }
+        catch (Exception ex) when (ex is not Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            Console.WriteLine($"[WorkOrders] WARNING: Failed to publish WorkOrderCompletedEvent: {ex.Message}");
+        }
     }
 
     public async Task<WorkOrder?> Handle(AssignTechnicianToWorkOrderCommand command)
@@ -153,20 +157,35 @@ public class WorkOrderCommandService(
         workOrderRepository.Update(workOrder);
         await unitOfWork.CompleteAsync();
 
-        // Publish event if WorkOrder is resolved
         if (workOrder.ServiceRequestId.HasValue && workOrder.Status == EWorkOrderStatus.Resolved)
         {
-            var statusEvent = new WorkOrderStatusChangedEvent(
-                workOrder.Id,
-                workOrder.ServiceRequestId.Value,
-                "Resolved",
-                command.ResolutionDetails
-            );
-
-            await eventBus.PublishAsync(statusEvent);
-            Console.WriteLine($"[WorkOrders BC] Published WorkOrderStatusChangedEvent for WO {workOrder.Id}, Status: Resolved");
+            await eventBus.PublishAsync(new WorkOrderStatusChangedEvent(
+                workOrder.Id, workOrder.ServiceRequestId.Value, "Resolved", command.ResolutionDetails));
         }
 
+        await PublishCompletionIfDueAsync(workOrder);
         return workOrder;
+    }
+
+    public async Task<WorkOrder?> Handle(UpdateWorkOrderDetailsCommand command)
+    {
+        var workOrder = await workOrderRepository.FindByIdAsync(command.WorkOrderId);
+        if (workOrder == null) return null;
+        workOrder.UpdateDetails(command.Title, command.Description, command.IssueDetails, command.ScheduledDate,
+            command.TimeSlot, command.ServiceAddress, command.TechnicianNotes);
+        workOrderRepository.Update(workOrder);
+        await unitOfWork.CompleteAsync();
+        return workOrder;
+    }
+
+    public async Task<bool> Handle(DeleteWorkOrderCommand command)
+    {
+        var workOrder = await workOrderRepository.FindByIdAsync(command.WorkOrderId);
+        if (workOrder == null) return false;
+        if (!workOrder.CanBeRemoved)
+            throw new InvalidOperationException("Only created or cancelled work orders can be deleted.");
+        workOrderRepository.Remove(workOrder);
+        await unitOfWork.CompleteAsync();
+        return true;
     }
 }

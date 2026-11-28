@@ -19,6 +19,11 @@ public class TechnicianQueryService(
         return await technicianRepository.FindByIdAsync(query.TechnicianId);
     }
 
+    public async Task<Technician?> Handle(GetTechnicianByUserIdQuery query)
+    {
+        return (await technicianRepository.ListAsync()).FirstOrDefault(t => t.UserId == query.UserId);
+    }
+
     public async Task<IEnumerable<Technician>> Handle(GetAllTechniciansQuery query)
     {
         return await technicianRepository.ListAsync();

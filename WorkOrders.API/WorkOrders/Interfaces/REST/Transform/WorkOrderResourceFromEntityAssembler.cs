@@ -1,5 +1,6 @@
 using OsitoPolar.WorkOrders.Service.Domain.Model.Aggregates;
 using OsitoPolar.WorkOrders.Service.Interfaces.REST.Resources;
+using OsitoPolar.WorkOrders.Service.Shared.Contracts;
 
 namespace OsitoPolar.WorkOrders.Service.Interfaces.REST.Transform;
 
@@ -18,8 +19,8 @@ public static class WorkOrderResourceFromEntityAssembler
             entity.Description,
             entity.IssueDetails,
             entity.CreationTime,
-            entity.Status.ToString(), 
-            entity.Priority.ToString(), 
+            SnakeCase.Of(entity.Status),
+            SnakeCase.Of(entity.Priority),
             entity.AssignedTechnicianId,
             entity.ScheduledDate,
             entity.TimeSlot,

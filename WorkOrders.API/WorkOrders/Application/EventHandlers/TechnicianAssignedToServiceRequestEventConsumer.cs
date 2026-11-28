@@ -1,7 +1,7 @@
 using MassTransit;
 using OsitoPolar.Shared.Events.Events;
 using OsitoPolar.WorkOrders.Service.Domain.Repositories;
-using OsitoPolar.WorkOrders.Service.Shared.Domain.Repositories;
+using OsitoPolar.WorkOrders.Service.Shared.Infrastructure.Inbox;
 
 namespace OsitoPolar.WorkOrders.Service.Application.EventHandlers;
 
@@ -9,16 +9,16 @@ public class TechnicianAssignedToServiceRequestEventConsumer : IConsumer<Technic
 {
     private readonly ILogger<TechnicianAssignedToServiceRequestEventConsumer> _logger;
     private readonly IWorkOrderRepository _workOrderRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IInbox _inbox;
 
     public TechnicianAssignedToServiceRequestEventConsumer(
         ILogger<TechnicianAssignedToServiceRequestEventConsumer> logger,
         IWorkOrderRepository workOrderRepository,
-        IUnitOfWork unitOfWork)
+        IInbox inbox)
     {
         _logger = logger;
         _workOrderRepository = workOrderRepository;
-        _unitOfWork = unitOfWork;
+        _inbox = inbox;
     }
 
     public async Task Consume(ConsumeContext<TechnicianAssignedToServiceRequestEvent> context)
@@ -31,26 +31,22 @@ public class TechnicianAssignedToServiceRequestEventConsumer : IConsumer<Technic
 
         try
         {
-            // Find work order by service request ID
-            var workOrder = await _workOrderRepository.FindByServiceRequestIdAsync(eventData.ServiceRequestId);
-
-            if (workOrder != null)
+            var processed = await _inbox.RunOnceAsync("TechnicianAssigned",
+                $"sr:{eventData.ServiceRequestId}:tech:{eventData.TechnicianId}", async () =>
             {
-                // Update technician assignment
+                var workOrder = await _workOrderRepository.FindByServiceRequestIdAsync(eventData.ServiceRequestId);
+                if (workOrder == null)
+                {
+                    // ServiceRequestAccepted may still be in flight: fail so the bus retries (nothing is recorded).
+                    throw new InvalidOperationException(
+                        $"WorkOrder for ServiceRequest {eventData.ServiceRequestId} does not exist yet");
+                }
                 workOrder.AssignTechnician(eventData.TechnicianId);
                 _workOrderRepository.Update(workOrder);
-                await _unitOfWork.CompleteAsync();
+            });
 
-                _logger.LogInformation(
-                    "[WorkOrders] Assigned Technician {TechnicianId} to WorkOrder {WorkOrderId}",
-                    eventData.TechnicianId, workOrder.Id);
-            }
-            else
-            {
-                _logger.LogWarning(
-                    "[WorkOrders] WorkOrder not found for ServiceRequestId={ServiceRequestId}",
-                    eventData.ServiceRequestId);
-            }
+            if (!processed)
+                _logger.LogInformation("[WorkOrders] Duplicate TechnicianAssigned for SR {ServiceRequestId} ignored", eventData.ServiceRequestId);
         }
         catch (Exception ex)
         {

@@ -13,6 +13,9 @@ public class Technician
     public string Availability { get; set; }
     public int CompanyId { get; set; }
 
+    /// <summary>IAM user this technician logs in as (null until linked).</summary>
+    public int? UserId { get; set; }
+
     public Technician()
     {
         Name = string.Empty;
@@ -41,4 +44,12 @@ public class Technician
     {
     }
 
+    public void Update(string? name, string? specialization, string? phone, string? email, string? availability)
+    {
+        if (name != null) Name = name;
+        if (specialization != null) Specialization = specialization;
+        if (phone != null) Phone = phone;
+        if (email != null) Email = email;
+        if (availability != null) Availability = availability;
+    }
 }

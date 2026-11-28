@@ -16,7 +16,8 @@ public static class TechnicianResourceFromEntityAssembler
             entity.Email,
             averageRating,
             entity.Availability,
-            entity.CompanyId
+            entity.CompanyId,
+            entity.UserId
         );
     }
 }

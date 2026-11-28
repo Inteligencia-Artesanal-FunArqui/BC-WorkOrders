@@ -1,3 +1,4 @@
+using OsitoPolar.Shared.Caching;
 using System.Net.Http.Json;
 using OsitoPolar.WorkOrders.Service.Shared.Interfaces.ACL;
 
@@ -8,11 +9,13 @@ namespace OsitoPolar.WorkOrders.Service.Application.ACL.Services;
 /// </summary>
 public class EquipmentHttpFacade : IEquipmentContextFacade
 {
+    private readonly LookupCache? _lookups;
     private readonly HttpClient _httpClient;
     private readonly ILogger<EquipmentHttpFacade> _logger;
 
-    public EquipmentHttpFacade(HttpClient httpClient, ILogger<EquipmentHttpFacade> logger)
+    public EquipmentHttpFacade(HttpClient httpClient, ILogger<EquipmentHttpFacade> logger, LookupCache? lookups = null)
     {
+        _lookups = lookups;
         _httpClient = httpClient;
         _logger = logger;
     }
@@ -23,7 +26,7 @@ public class EquipmentHttpFacade : IEquipmentContextFacade
         {
             _logger.LogInformation("Fetching equipment {EquipmentId} from Equipment Service", equipmentId);
 
-            var response = await _httpClient.GetAsync($"/api/v1/equipment/{equipmentId}");
+            var response = await _httpClient.GetAsync($"/api/v1/equipments/{equipmentId}");
 
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
@@ -46,11 +49,14 @@ public class EquipmentHttpFacade : IEquipmentContextFacade
         }
     }
 
-    public async Task<bool> EquipmentExistsAsync(int equipmentId)
+    public Task<bool> EquipmentExistsAsync(int equipmentId) =>
+        LookupCache.Cached(_lookups, $"EquipmentHttpFacade:EquipmentExistsAsync:{equipmentId}", () => EquipmentExistsAsyncCore(equipmentId));
+
+    private async Task<bool> EquipmentExistsAsyncCore(int equipmentId)
     {
         try
         {
-            var response = await _httpClient.GetAsync($"/api/v1/equipment/{equipmentId}");
+            var response = await _httpClient.GetAsync($"/api/v1/equipments/{equipmentId}");
             return response.IsSuccessStatusCode;
         }
         catch (HttpRequestException ex)
@@ -67,7 +73,7 @@ public class EquipmentHttpFacade : IEquipmentContextFacade
             _logger.LogInformation("Updating equipment {EquipmentId} status to {Status}", equipmentId, status);
 
             var request = new UpdateEquipmentStatusRequest(status);
-            var response = await _httpClient.PutAsJsonAsync($"/api/v1/equipment/{equipmentId}/status", request);
+            var response = await _httpClient.PutAsJsonAsync($"/api/v1/equipments/{equipmentId}/status", request);
 
             response.EnsureSuccessStatusCode();
 
