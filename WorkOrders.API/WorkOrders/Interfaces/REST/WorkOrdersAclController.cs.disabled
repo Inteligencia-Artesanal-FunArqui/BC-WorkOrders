@@ -1,0 +1,246 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Swashbuckle.AspNetCore.Annotations;
+using OsitoPolar.WorkOrders.Service.Domain.Repositories;
+using OsitoPolar.WorkOrders.Service.Domain.Model.ValueObjects;
+
+namespace OsitoPolar.WorkOrders.Service.Interfaces.REST;
+
+/// <summary>
+/// ACL Controller for WorkOrders Service
+/// Provides endpoints for inter-service communication (Analytics, etc.)
+/// </summary>
+[AllowAnonymous] // Inter-service communication - no auth required
+[ApiController]
+[Route("api/v1/work-orders/acl")]
+[SwaggerTag("ACL Endpoints - Inter-service Communication")]
+public class WorkOrdersAclController : ControllerBase
+{
+    private readonly IWorkOrderRepository _workOrderRepository;
+    private readonly ILogger<WorkOrdersAclController> _logger;
+
+    public WorkOrdersAclController(
+        IWorkOrderRepository workOrderRepository,
+        ILogger<WorkOrdersAclController> logger)
+    {
+        _workOrderRepository = workOrderRepository;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Get total count of all work orders
+    /// </summary>
+    [HttpGet("stats/total")]
+    [SwaggerOperation(
+        Summary = "Get total work orders count",
+        Description = "Returns total count of all work orders (called by Analytics Service)")]
+    [SwaggerResponse(200, "Work order count retrieved successfully")]
+    public async Task<IActionResult> GetTotalWorkOrdersCount()
+    {
+        try
+        {
+            _logger.LogInformation("ACL: Fetching total work orders count");
+            var workOrders = await _workOrderRepository.ListAsync();
+            return Ok(new { Count = workOrders.Count() });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching total work orders count");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Get work orders count by status
+    /// </summary>
+    [HttpGet("stats/by-status/{status}")]
+    [SwaggerOperation(
+        Summary = "Get work orders count by status",
+        Description = "Returns work order count for the specified status (called by Analytics Service)")]
+    [SwaggerResponse(200, "Work order count retrieved successfully")]
+    public async Task<IActionResult> GetWorkOrdersCountByStatus(string status)
+    {
+        try
+        {
+            _logger.LogInformation("ACL: Fetching work orders count for status {Status}", status);
+            var workOrders = await _workOrderRepository.ListAsync();
+
+            var count = workOrders.Count(wo => wo.Status.ToString().Equals(status, StringComparison.OrdinalIgnoreCase));
+
+            return Ok(new { Count = count });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching work orders count by status {Status}", status);
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Get work orders count by technician
+    /// </summary>
+    [HttpGet("stats/by-technician/{technicianId:int}")]
+    [SwaggerOperation(
+        Summary = "Get work orders count by technician",
+        Description = "Returns work order count for the specified technician (called by Analytics Service)")]
+    [SwaggerResponse(200, "Work order count retrieved successfully")]
+    public async Task<IActionResult> GetWorkOrdersCountByTechnician(int technicianId)
+    {
+        try
+        {
+            _logger.LogInformation("ACL: Fetching work orders count for technician {TechnicianId}", technicianId);
+            var workOrders = await _workOrderRepository.ListAsync();
+
+            var count = workOrders.Count(wo => wo.TechnicianId == technicianId);
+
+            return Ok(new { Count = count });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching work orders count for technician {TechnicianId}", technicianId);
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Get work orders count by equipment
+    /// </summary>
+    [HttpGet("stats/by-equipment/{equipmentId:int}")]
+    [SwaggerOperation(
+        Summary = "Get work orders count by equipment",
+        Description = "Returns work order count for the specified equipment (called by Analytics Service)")]
+    [SwaggerResponse(200, "Work order count retrieved successfully")]
+    public async Task<IActionResult> GetWorkOrdersCountByEquipment(int equipmentId)
+    {
+        try
+        {
+            _logger.LogInformation("ACL: Fetching work orders count for equipment {EquipmentId}", equipmentId);
+            var workOrders = await _workOrderRepository.ListAsync();
+
+            var count = workOrders.Count(wo => wo.EquipmentId == equipmentId);
+
+            return Ok(new { Count = count });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching work orders count for equipment {EquipmentId}", equipmentId);
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Get work orders statistics summary
+    /// </summary>
+    [HttpGet("stats")]
+    [SwaggerOperation(
+        Summary = "Get work orders statistics",
+        Description = "Returns comprehensive work order statistics (called by Analytics Service)")]
+    [SwaggerResponse(200, "Statistics retrieved successfully")]
+    public async Task<IActionResult> GetWorkOrdersStats()
+    {
+        try
+        {
+            _logger.LogInformation("ACL: Fetching work orders statistics");
+            var workOrders = await _workOrderRepository.ListAsync();
+
+            var total = workOrders.Count();
+            var pending = workOrders.Count(wo => wo.Status == EWorkOrderStatus.Pending);
+            var inProgress = workOrders.Count(wo => wo.Status == EWorkOrderStatus.InProgress);
+            var completed = workOrders.Count(wo => wo.Status == EWorkOrderStatus.Completed);
+            var cancelled = workOrders.Count(wo => wo.Status == EWorkOrderStatus.Cancelled);
+
+            // Calculate average completion time for completed work orders
+            var completedWorkOrders = workOrders.Where(wo => wo.Status == EWorkOrderStatus.Completed && wo.CompletionDate.HasValue);
+            var avgHours = completedWorkOrders.Any()
+                ? completedWorkOrders.Average(wo => (wo.CompletionDate!.Value - wo.ScheduledDate).TotalHours)
+                : 0;
+
+            // Group by priority
+            var workOrdersByPriority = new Dictionary<string, int>
+            {
+                { "Low", workOrders.Count(wo => wo.Priority == EWorkOrderPriority.Low) },
+                { "Medium", workOrders.Count(wo => wo.Priority == EWorkOrderPriority.Medium) },
+                { "High", workOrders.Count(wo => wo.Priority == EWorkOrderPriority.High) },
+                { "Critical", workOrders.Count(wo => wo.Priority == EWorkOrderPriority.Critical) }
+            };
+
+            return Ok(new
+            {
+                TotalWorkOrders = total,
+                PendingWorkOrders = pending,
+                InProgressWorkOrders = inProgress,
+                CompletedWorkOrders = completed,
+                CancelledWorkOrders = cancelled,
+                AverageCompletionTimeHours = avgHours,
+                WorkOrdersByPriority = workOrdersByPriority
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching work orders statistics");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Get average completion time for work orders in a date range
+    /// </summary>
+    [HttpGet("stats/average-completion-time")]
+    [SwaggerOperation(
+        Summary = "Get average completion time",
+        Description = "Returns average completion time in hours for work orders in the specified date range (called by Analytics Service)")]
+    [SwaggerResponse(200, "Average completion time retrieved successfully")]
+    public async Task<IActionResult> GetAverageCompletionTime([FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
+    {
+        try
+        {
+            _logger.LogInformation("ACL: Fetching average completion time from {StartDate} to {EndDate}", startDate, endDate);
+            var workOrders = await _workOrderRepository.ListAsync();
+
+            var completedInRange = workOrders.Where(wo =>
+                wo.Status == EWorkOrderStatus.Completed &&
+                wo.CompletionDate.HasValue &&
+                wo.CompletionDate.Value >= startDate &&
+                wo.CompletionDate.Value <= endDate);
+
+            var avgHours = completedInRange.Any()
+                ? completedInRange.Average(wo => (wo.CompletionDate!.Value - wo.ScheduledDate).TotalHours)
+                : 0;
+
+            return Ok(new { AverageHours = avgHours });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching average completion time");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    /// <summary>
+    /// Get work orders count in a date range
+    /// </summary>
+    [HttpGet("stats/by-date-range")]
+    [SwaggerOperation(
+        Summary = "Get work orders count by date range",
+        Description = "Returns work order count for the specified date range (called by Analytics Service)")]
+    [SwaggerResponse(200, "Work order count retrieved successfully")]
+    public async Task<IActionResult> GetWorkOrdersCountByDateRange([FromQuery] DateTime startDate, [FromQuery] DateTime endDate)
+    {
+        try
+        {
+            _logger.LogInformation("ACL: Fetching work orders count from {StartDate} to {EndDate}", startDate, endDate);
+            var workOrders = await _workOrderRepository.ListAsync();
+
+            var count = workOrders.Count(wo =>
+                wo.ScheduledDate >= startDate &&
+                wo.ScheduledDate <= endDate);
+
+            return Ok(new { Count = count });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching work orders count by date range");
+            return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+}

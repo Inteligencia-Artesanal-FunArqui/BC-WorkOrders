@@ -12,5 +12,8 @@ public interface IWorkOrderCommandService
     Task<WorkOrder?> Handle(UpdateWorkOrderStatusCommand command); 
     Task<WorkOrder?> Handle(AssignTechnicianToWorkOrderCommand command); 
     Task<WorkOrder?> Handle(AddWorkOrderResolutionDetailsCommand command); 
+    Task<WorkOrder?> Handle(UpdateWorkOrderDetailsCommand command);
+    /// <returns>false when the work order does not exist; throws when its status forbids deletion.</returns>
+    Task<bool> Handle(DeleteWorkOrderCommand command);
     //Task<WorkOrder?> Handle(UpdateWorkOrderDetailsCommand command);
 }

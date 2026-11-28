@@ -2,11 +2,11 @@ namespace OsitoPolar.WorkOrders.Service.Domain.Model.ValueObjects;
 
 /// <summary>
 /// Urgency levels for service requests
+/// CRITICAL: Must match ServiceRequests.EUrgency enum exactly for compatibility
 /// </summary>
 public enum EUrgency
 {
-    Low = 1,
-    Medium = 2,
-    High = 3,
-    Emergency = 4
+    Normal = 1,
+    Urgent = 2,
+    Emergency = 3
 }
